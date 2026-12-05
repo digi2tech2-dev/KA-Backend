@@ -24,6 +24,7 @@ const {
     clearCollections,
     createCustomerWithGroup,
     createProduct,
+    freshUser,
 } = require('./testHelpers');
 const { PROVIDER_ACTIONS, ORDER_ACTIONS } = require('../modules/audit/audit.constants');
 const { User } = require('../modules/users/user.model');
@@ -427,7 +428,7 @@ describe('[4] processOrderStatusResult', () => {
         expect(fresh.retryCount).toBe(3);
     });
 
-    it(`Pending at retry limit (${MAX_RETRY_COUNT}) -> FAILED + refund`, async () => {
+    it(`Pending at retry limit (${MAX_RETRY_COUNT}) -> MANUAL_REVIEW without refund`, async () => {
         const order = await makeOrderDoc(customer._id, { retryCount: MAX_RETRY_COUNT - 1 });
 
         const result = await processOrderStatusResult(order, {
@@ -436,10 +437,38 @@ describe('[4] processOrderStatusResult', () => {
             rawResponse: { status: 'Pending' },
         });
 
-        expect(result.action).toBe('failed');
+        expect(result.action).toBe('manual-review');
         const fresh = await Order.findById(order._id);
-        expect(fresh.status).toBe(ORDER_STATUS.FAILED);
-        expect(fresh.refunded).toBe(true);
+        expect(fresh.status).toBe(ORDER_STATUS.MANUAL_REVIEW);
+        expect(fresh.refunded).toBe(false);
+        expect((await freshUser(customer._id)).walletBalance).toBe(1000);
+        expect(await WalletTransaction.countDocuments({ orderId: order._id, type: 'REFUND' })).toBe(0);
+        // Audit writes are fire-and-forget; wait for their local DB insert.
+        let audit;
+        for (let attempt = 0; attempt < 20 && !audit; attempt++) {
+            audit = await AuditLog.findOne({ entityId: order._id, action: PROVIDER_ACTIONS.RETRY_LIMIT_EXCEEDED });
+            if (!audit) await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        expect(audit).not.toBeNull();
+        expect(audit.metadata.status).toBe(ORDER_STATUS.MANUAL_REVIEW);
+    });
+
+    it('stale pending response cannot move a completed order to manual review', async () => {
+        const order = await makeOrderDoc(customer._id, { retryCount: MAX_RETRY_COUNT - 1 });
+        await Order.findByIdAndUpdate(order._id, { $set: { status: ORDER_STATUS.COMPLETED } });
+        const result = await processOrderStatusResult(order, { providerStatus: 'Pending', rawResponse: {} });
+        expect(result.action).toBe('skipped');
+        expect((await Order.findById(order._id)).status).toBe(ORDER_STATUS.COMPLETED);
+        expect((await freshUser(customer._id)).walletBalance).toBe(1000);
+    });
+
+    it('concurrent pending responses move an order to manual review only once', async () => {
+        const order = await makeOrderDoc(customer._id, { retryCount: MAX_RETRY_COUNT - 1 });
+        const results = await Promise.all([1, 2].map(() => processOrderStatusResult(order, {
+            providerStatus: 'Pending', rawResponse: {},
+        })));
+        expect(results.map(result => result.action).sort()).toEqual(['manual-review', 'skipped']);
+        expect((await Order.findById(order._id)).refunded).toBe(false);
     });
 
     it('skips order that is not PROCESSING', async () => {

@@ -18,7 +18,7 @@ test('password changes invalidate a previously valid JWT', async () => {
     const user = await customer();
     const token = await session.issue(user._id);
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    expect(decoded.exp - decoded.iat).toBe(900);
+    expect(decoded.exp - decoded.iat).toBe(24 * 60 * 60);
     expect(() => session.validate(decoded, user)).not.toThrow();
     user.password = 'ReplacementPassword123!'; await user.save();
     expect(() => session.validate(decoded, user)).toThrow();

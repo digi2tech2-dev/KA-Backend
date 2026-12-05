@@ -37,12 +37,12 @@ const startServer = async ({
             console.log('');
         });
 
-        // Safe mode overrides the legacy controls. Outside safe mode, preserve
-        // K&A's existing BACKGROUND_JOBS_ENABLED / WHATSAPP_AUTO_INIT behavior.
+        // Safe mode disables jobs by default; each permitted integration needs
+        // its own explicit opt-in. Legacy controls apply outside safe mode.
         if (config.safeLocalProductionMode) {
             if (process.env.SAFE_ORDER_POLLING_ENABLED === 'true') {
                 fulfillment.start();
-                console.log('[Startup] Safe mode: order polling enabled; provider sync and WhatsApp initialization disabled.');
+                console.log('[Startup] Safe mode: order polling enabled; provider sync disabled.');
             } else {
                 console.warn('[Startup] SAFE_LOCAL_PRODUCTION_MODE=true: jobs and WhatsApp initialization are disabled.');
             }

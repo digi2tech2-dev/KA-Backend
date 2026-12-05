@@ -30,12 +30,19 @@ beforeEach(async () => {
 });
 
 describe('native Google ID tokens', () => {
+    const verifiedClaims = (overrides = {}) => ({
+        aud: 'web-client.apps.googleusercontent.com',
+        iss: 'https://accounts.google.com',
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        sub: 'sub', email: 'user@example.com', email_verified: true,
+        ...overrides,
+    });
     it('accepts only a verified token payload and maps it to the existing Google profile shape', async () => {
         const profile = await verifyNativeGoogleIdToken('native-token', {
             webClientId: 'web-client.apps.googleusercontent.com',
             client: {
                 verifyIdToken: jest.fn().mockResolvedValue({
-                    getPayload: () => ({
+                    getPayload: () => verifiedClaims({
                         sub: 'google-subject',
                         email: 'user@example.com',
                         email_verified: true,
@@ -56,7 +63,7 @@ describe('native Google ID tokens', () => {
     it('rejects an unverified Google email', async () => {
         await expect(verifyNativeGoogleIdToken('native-token', {
             webClientId: 'web-client.apps.googleusercontent.com',
-            client: { verifyIdToken: jest.fn().mockResolvedValue({ getPayload: () => ({ sub: 'sub', email: 'user@example.com', email_verified: false }) }) },
+            client: { verifyIdToken: jest.fn().mockResolvedValue({ getPayload: () => verifiedClaims({ email_verified: false }) }) },
         })).rejects.toMatchObject({ statusCode: 401 });
     });
 
@@ -64,13 +71,16 @@ describe('native Google ID tokens', () => {
         const config = require('../config/config');
         const original = config.google.webClientId;
         config.google.webClientId = 'fallback-web-client.apps.googleusercontent.com';
-        const client = { verifyIdToken: jest.fn().mockResolvedValue({ getPayload: () => ({ sub: 'sub', email: 'user@example.com', email_verified: true }) }) };
-        await verifyNativeGoogleIdToken('native-token', { client });
-        expect(client.verifyIdToken).toHaveBeenCalledWith({
-            idToken: 'native-token',
-            audience: 'fallback-web-client.apps.googleusercontent.com',
-        });
-        config.google.webClientId = original;
+        const client = { verifyIdToken: jest.fn().mockResolvedValue({ getPayload: () => verifiedClaims({ aud: config.google.webClientId }) }) };
+        try {
+            await verifyNativeGoogleIdToken('native-token', { client });
+            expect(client.verifyIdToken).toHaveBeenCalledWith({
+                idToken: 'native-token',
+                audience: 'fallback-web-client.apps.googleusercontent.com',
+            });
+        } finally {
+            config.google.webClientId = original;
+        }
     });
 });
 

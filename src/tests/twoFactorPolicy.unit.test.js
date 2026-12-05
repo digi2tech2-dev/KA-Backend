@@ -53,7 +53,9 @@ test('production policy does not issue a full token before second-factor verific
 
     await expect(sessionControl.issue(user._id)).rejects.toThrow('Login verification required.');
     const token = await sessionControl.issue(user._id, {}, true);
-    expect(jwt.verify(token, config.jwt.secret).mfa).toBe(true);
+    const decoded = jwt.verify(token, config.jwt.secret);
+    expect(decoded.mfa).toBe(true);
+    expect(decoded.exp - decoded.iat).toBe(24 * 60 * 60);
 });
 
 test('production policy prevents users from disabling required 2FA', async () => {

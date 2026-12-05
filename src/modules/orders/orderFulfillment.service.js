@@ -656,7 +656,7 @@ const processOrderStatusResult = async (order, statusResult) => {
         const newRetry = order.retryCount + 1;
 
         if (newRetry >= MAX_RETRY_COUNT) {
-            await Order.findOneAndUpdate(
+            const moved = await Order.findOneAndUpdate(
                 {
                     _id: order._id,
                     status: ORDER_STATUS.PROCESSING,
@@ -675,6 +675,20 @@ const processOrderStatusResult = async (order, statusResult) => {
                 }
             );
 
+            if (!moved) return { action: 'skipped' };
+            createAuditLog({
+                actorId: order.userId,
+                actorRole: ACTOR_ROLES.SYSTEM,
+                action: PROVIDER_ACTIONS.RETRY_LIMIT_EXCEEDED,
+                entityType: ENTITY_TYPES.ORDER,
+                entityId: order._id,
+                metadata: {
+                    orderId: String(order._id),
+                    providerOrderId: order.providerOrderId,
+                    retryCount: newRetry,
+                    status: ORDER_STATUS.MANUAL_REVIEW,
+                },
+            });
             return { action: 'manual-review' };
         }
 
