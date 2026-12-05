@@ -655,54 +655,27 @@ const processOrderStatusResult = async (order, statusResult) => {
         // Still pending — bump retry count
         const newRetry = order.retryCount + 1;
 
-        if (newRetry >= MAX_RETRY_COUNT && order.providerCode === 'maya-card') {
-            await Order.findByIdAndUpdate(order._id, { $set: { status: ORDER_STATUS.MANUAL_REVIEW, providerStatus,
-                providerRawResponse: statusResult.rawResponse, retryCount: newRetry, lastCheckedAt: now } });
-            return { action: 'manual-review' };
-        }
         if (newRetry >= MAX_RETRY_COUNT) {
-            // Exceeded retry limit → force-fail
-            await Order.findByIdAndUpdate(order._id, {
-                $set: {
-                    status: ORDER_STATUS.FAILED,
-                    providerStatus: providerStatus,
-                    providerRawResponse: statusResult.rawResponse,
-                    retryCount: newRetry,
-                    failedAt: now,
-                    lastCheckedAt: now,
-                },
-            });
-
-            createAuditLog({
-                actorId: order.userId,
-                actorRole: ACTOR_ROLES.SYSTEM,
-                action: PROVIDER_ACTIONS.RETRY_LIMIT_EXCEEDED,
-                entityType: ENTITY_TYPES.ORDER,
-                entityId: order._id,
-                metadata: {
-                    orderId: order._id.toString(),
+            await Order.findOneAndUpdate(
+                {
+                    _id: order._id,
+                    status: ORDER_STATUS.PROCESSING,
+                    refunded: false,
+                    retryCount: order.retryCount,
                     providerOrderId: order.providerOrderId,
-                    retryCount: newRetry,
                 },
-            });
-
-            createAuditLog({
-                actorId: order.userId,
-                actorRole: ACTOR_ROLES.SYSTEM,
-                action: ORDER_ACTIONS.FAILED,
-                entityType: ENTITY_TYPES.ORDER,
-                entityId: order._id,
-                metadata: { orderId: order._id.toString(), reason: 'RETRY_LIMIT_EXCEEDED' },
-            });
-
-            const freshOrder = await Order.findById(order._id);
-            await refundFailedOrder(freshOrder).catch((e) =>
-                console.error(`[Fulfillment] Refund error (retry limit) for ${order._id}:`, e.message)
+                {
+                    $set: {
+                        status: ORDER_STATUS.MANUAL_REVIEW,
+                        providerStatus,
+                        providerRawResponse: statusResult.rawResponse,
+                        retryCount: newRetry,
+                        lastCheckedAt: now,
+                    },
+                }
             );
 
-            notifyOrderFailed(await Order.findById(order._id).catch(() => null));
-
-            return { action: 'failed' };
+            return { action: 'manual-review' };
         }
 
         // Not yet at limit — just update retry count and lastCheckedAt

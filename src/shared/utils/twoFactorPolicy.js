@@ -1,15 +1,25 @@
 'use strict';
 
-// MFA is mandatory everywhere except isolated automated tests.
-const isRequired = () => process.env.NODE_ENV !== 'test';
-const isRequiredFor = (user) => isRequired() || Boolean(user?.isTwoFactorEnabled);
+// Only customer accounts are exempt from mandatory MFA.
+// Unknown roles remain protected.
+const isRequired = (user) => user?.role !== 'CUSTOMER';
+const isRequiredFor = (user) => isRequired(user);
 
 const startLoginChallenge = async (user) => {
-    if (isRequired() && !user.isTwoFactorEnabled) {
+    if (!isRequiredFor(user)) {
+        throw new Error('MFA challenge is not required for customers.');
+    }
+
+    if (!user.isTwoFactorEnabled) {
         user.isTwoFactorEnabled = true;
         await user.save();
     }
+
     return require('./loginChallenge')(user);
 };
 
-module.exports = { isRequired, isRequiredFor, startLoginChallenge };
+module.exports = {
+    isRequired,
+    isRequiredFor,
+    startLoginChallenge
+};

@@ -52,9 +52,13 @@ const _getTransporter = () => {
  * @param {{ to: string, subject: string, html: string, text?: string }} options
  * @returns {Promise<void>}
  */
-const sendEmail = async ({ to, subject, html, text }) => {
+const sendEmail = async ({ to, subject, html, text }, authEmail = false) => {
     // No-op in tests — avoids real SMTP calls and keeps tests fast
-    if (config.env === 'test' || config.safeLocalProductionMode) return;
+    if (config.env === 'test') return;
+
+    if (config.safeLocalProductionMode &&
+        !(authEmail === true &&
+          process.env.AUTH_EMAIL_ENABLED === 'true')) return;
 
     const transporter = _getTransporter();
 
@@ -256,7 +260,7 @@ const sendVerificationEmail = async (user, rawToken) => {
         to: user.email,
         subject: 'Verify your email address – Digital Platform',
         html: _verificationTemplate({ name: user.name, verifyUrl }),
-    });
+    }, true);
 };
 
 /**
@@ -271,7 +275,7 @@ const sendTwoFactorOtpEmail = async (user, otp) => {
         to: user.email,
         subject: 'Your 2FA code - Digital Platform',
         html: _twoFactorOtpTemplate({ name: user.name, otp }),
-    });
+    }, true);
 };
 
 module.exports = { sendEmail, sendVerificationEmail, sendTwoFactorOtpEmail };

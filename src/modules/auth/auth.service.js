@@ -331,7 +331,7 @@ const login = async ({ email, password }) => {
         }
         return twoFactorPolicy.startLoginChallenge(user);
     }
-    if (user.isTwoFactorEnabled) return require('../../shared/utils/loginChallenge')(user);
+
 
     // ── 5. Issue full JWT ──────────────────────────────────────────────────────
     const token = await signToken(user._id, user.role);

@@ -187,7 +187,7 @@ const destroyWhatsAppClient = async () => {
 };
 
 const initializeWhatsAppClient = async ({ force = false } = {}) => {
-    if (config.safeLocalProductionMode) return getStatus();
+    if (config.safeLocalProductionMode && process.env.WHATSAPP_ENABLED !== 'true') return getStatus();
     if (isInitializing && !force) return getStatus();
     if (client && !force) return getStatus();
 
@@ -253,7 +253,7 @@ const normalizeRecipientChatId = (phone) => {
 };
 
 const sendWhatsAppMessage = async (phone, message) => {
-    if (config.safeLocalProductionMode) return { deliveryStatus: 'SKIPPED' };
+    if (config.safeLocalProductionMode && process.env.WHATSAPP_ENABLED !== 'true') return { deliveryStatus: 'SKIPPED' };
     const chatId = normalizeRecipientChatId(phone);
     const safeMessage = String(message || '').trim();
     if (!safeMessage) throw new Error('WhatsApp message cannot be empty.');
@@ -262,7 +262,7 @@ const sendWhatsAppMessage = async (phone, message) => {
 };
 
 const sendAdminNotification = async (message) => {
-    if (config.safeLocalProductionMode) return null;
+    if (config.safeLocalProductionMode && process.env.WHATSAPP_ENABLED !== 'true') return null;
 
     const configured = await Setting.findOne({ key: 'adminNotificationWhatsApp' }).select('value').lean().catch(() => null);
     const chatId = normalizeAdminChatId(configured?.value || process.env.ADMIN_NOTIFICATION_NUMBER);

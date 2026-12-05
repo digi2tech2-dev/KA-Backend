@@ -40,7 +40,12 @@ const startServer = async ({
         // Safe mode overrides the legacy controls. Outside safe mode, preserve
         // K&A's existing BACKGROUND_JOBS_ENABLED / WHATSAPP_AUTO_INIT behavior.
         if (config.safeLocalProductionMode) {
-            console.warn('[Startup] SAFE_LOCAL_PRODUCTION_MODE=true: jobs and WhatsApp initialization are disabled.');
+            if (process.env.SAFE_ORDER_POLLING_ENABLED === 'true') {
+                fulfillment.start();
+                console.log('[Startup] Safe mode: order polling enabled; provider sync and WhatsApp initialization disabled.');
+            } else {
+                console.warn('[Startup] SAFE_LOCAL_PRODUCTION_MODE=true: jobs and WhatsApp initialization are disabled.');
+            }
         } else {
             if (!isExplicitlyDisabled(process.env.BACKGROUND_JOBS_ENABLED)) {
                 fulfillment.start();
@@ -56,6 +61,14 @@ const startServer = async ({
             } else {
                 console.log('[Startup] WhatsApp auto-init is disabled by WHATSAPP_AUTO_INIT=false.');
             }
+        }
+
+        if (config.safeLocalProductionMode &&
+            process.env.WHATSAPP_ENABLED === 'true' &&
+            process.env.WHATSAPP_AUTO_INIT === 'true') {
+            whatsapp.initializeWhatsAppClient().catch((err) => {
+                console.error('[WhatsApp] startup initialization failed:', err.message);
+            });
         }
 
         if (typeof process.send === 'function') {
