@@ -107,6 +107,15 @@ const registry = new Map([
     ['zero1-store', AlkasrVipAdapter], // slug
     ['zero1 store', AlkasrVipAdapter], // name
     ['zero1store', AlkasrVipAdapter],  // compact
+    // ── top1-store (Uses Alkasr Adapter) ─────────────────────────────────────
+    ['top1-store', AlkasrVipAdapter], // slug
+    ['top1 store', AlkasrVipAdapter], // name
+    ['top1store', AlkasrVipAdapter],  // compact
+
+    // ── syria-card (Uses Alkasr Adapter) ─────────────────────────────────────
+    ['syria-card', AlkasrVipAdapter], // slug
+    ['syria card', AlkasrVipAdapter], // name
+    ['syriacard', AlkasrVipAdapter],  // compact
 
     // ── Miral Store (Uses Alkasr Adapter) ─────────────────────────────────────
     ['miral-store', AlkasrVipAdapter], // slug
